@@ -1,0 +1,59 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".write": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid && !newData.exists()",
+        "owner": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && $room.matches(/^[A-Z0-9]{5}$/)",
+          ".validate": "newData.isString()"
+        },
+        "engine": {
+          ".read": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+          ".write": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 10000000"
+        },
+        "views": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid)",
+            ".write": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 8000000"
+          }
+        },
+        "events": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid)",
+            ".write": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 2000"
+          }
+        },
+        "presence": {
+          ".read": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($room).child('owner').exists()",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "commands": {
+          ".read": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+          "$id": {
+            ".write": "(auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid && !newData.exists()) || (auth != null && !data.exists() && root.child('rooms').child($room).child('owner').exists() && newData.child('uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['uid','body'])",
+            "uid": {
+              ".validate": "newData.isString()"
+            },
+            "body": {
+              ".validate": "newData.isString() && newData.val().length <= 300000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Architecture and deployment
+
+One Python 3.11+ process serves docs/, GET /health, GET /qr?text=… and /ws. Run python server.py with PORT (default 8080). For local desktop launch use python launch.py. For hosted use terminate TLS, forward WebSocket upgrades, set ALLOWED_ORIGINS to comma-separated exact HTTPS frontend origins and serve the same revision of all assets. Empty docs/config.js backend value uses the current origin and HTTPS selects WSS. With ALLOWED_ORIGINS unset the request scheme and host define the allowed origin. No credentials required. Run one replica and one worker. Verify health, QR and WSS externally after deployment. render.yaml is a starting point. Never commit credentials.
+
+# WebSocket protocol
+
+JSON objects use type. First message is create(name), join(name,code), spectate(code) or resume(code,token). Server returns session then state snapshots. Keep token private in sessionStorage. A replacement connection closes the previous one with code 4001. Expired sessions return error with expired=true. Kick removes the session before notifying the socket. It does not ban the person from making a new identity. A disconnected host can be replaced after 25 seconds. Restart clears rooms, tokens and scores. Recreate rooms after restart.
+
+Host sends settings(settings), custom(name,words), start, next, reset, end or kick(id) in permitted phases. Lobby → draw → vote → optional guess → result or final. Role appears on the drawing screen. Active players send stroke(stroke), undo, redo, done. Each stroke uses id, normalized [x,y] points, size 1–50, alpha 0–1, palette color and boolean erase. Same ID updates an existing line. Clients send ongoing line samples about every 110 ms and on release. Individual stroke snapshots go only to the artist and TV. vote(target) uses a board alias or a player ID. Only the caught player can submit guess(word). No event log or offline replay.
+
+# Security and limits
+
+Spectators get anonymous board indices, no roster, author map, private category, word before results or player roles. A room code grants viewing access. Drawings themselves can reveal information. Enforce a trusted host at the proxy. Origin is a browser check, not authentication. Missing origins are rejected. Per remote address limits include 12 creates, 80 entry attempts, 100 opens and 60 QR requests per minute, 400 frames per second. Connections allow 40 messages/s and sessions 25 strokes/s. Max 200 rooms, 350 lines and 25000 points per board. Apply edge limits before public use. Proxy clients may share one address. Full snapshots can become expensive for long rounds or slow viewers. No database or horizontal scaling.
+
+## v0.3.0 additions
+
+Ship party.py and the complete docs directory with server.py. create and join accept avatar (0–5). Basic rounds start with a six-second reveal before draw. Extra modes use lobby → task → album → lobby. A shuffled order assigns each participant the chain at (player index − step) modulo group size. Only the assigned input, editable ink and allowed references are sent. WS task actions carry the current zero-based step. ready dismisses the memory reference, frame(index) switches Solo frames, draft(text) saves a draft and done(text) submits. Host end publishes partial work. Host reset clears albums. TV sees progress until album, then anonymous content. Text and drawings are user-generated and may identify a participant if they choose to sign their work.
+
+The in-memory model retains whole chains until reset. Large albums and repeated snapshot serialization can consume significant memory and bandwidth. No long-term persistence. Score uses normalized token comparison and a small Arabic synonym table. It cannot reliably assess meaning or distinguish all changes in who did what.
+
+## v0.4.0
+
+Serve the complete matching frontend and backend together. rules.py defines presets, task ordering, turn counts, timing, allowed ratios and fill-mask validation. In task modes an optional review phase precedes publication. Only the current host receives the queue. Review timeout hides pending contributions. Host actions include countdown, publish, invite, revoke and delete. An invitation is consumed on successful join. Public room codes continue to work. For private use avoid recording invitation URLs in logs.
+
+drawing.js keeps normalized coordinates. fill.js is a local scanline worker using four-way connectivity and channel tolerance 12. The live mask is serialized as bounded horizontal runs or a bit plane. Secret tasks record seeds for later replay without sending the hidden canvas. Renderers exclude onion skin from sampling. Zoom and pan are local CSS transforms. Limit is 2,000,000 encoded mask characters per board. The per-frame WebSocket limit remains 256 KiB. With long albums and many complex masks, snapshot bandwidth and memory can grow significantly. Canvas antialiasing and nearly identical boundary colors can affect fills. Replace full snapshots with incremental, bounded history before large deployments.
+
+fx.js generates original oscillator cues using the Web Audio clock. Scene cleanup cancels queued visual cues and the result view never sends character identities to a TV session. Reference material consulted includes MDN Canvas pixel manipulation and Pointer Events, the scanline flood fill overview, and the Gartic customization, game modes and moderation articles supplied with the brief.
